@@ -1,0 +1,29 @@
+name: Auto Deploy and OpenVAS Scan
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy-and-scan:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Rebuild and restart pkl-web-demo container
+        run: |
+          docker build -t pkl-web-demo .
+          docker rm -f pkl-web-demo || true
+          docker run -d --name pkl-web-demo --restart unless-stopped -p 3000:3000 pkl-web-demo
+
+      - name: Verify web app is live on port 3000
+        run: |
+          sleep 2
+          curl -fsS -I http://127.0.0.1:3000
+
+      - name: Trigger OpenVAS scan
+        run: |
+          sudo /opt/openvas-sync/venv/bin/python /opt/openvas-sync/trigger_scan.py pkl-web-demo
